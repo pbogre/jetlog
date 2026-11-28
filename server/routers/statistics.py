@@ -19,14 +19,19 @@ async def get_statistics(metric: bool = True,
                          username: str|None = None,
                          user: User = Depends(get_current_user)) -> StatisticsModel:
 
-    user_filter = f"WHERE f.username = '{user.username}'"
+    params = {"username": user.username}
     if username:
-        user_filter = f"WHERE f.username = '{username}'"
+        params["username"] = username
+    user_filter = "WHERE f.username = :username"
 
     date_filter = " AND " if start or end else ""
-    date_filter += f"JULIANDAY(f.date) > JULIANDAY('{start}')" if start else ""
+    if start:
+        date_filter += "JULIANDAY(f.date) > JULIANDAY(:start)"
+        params["start"] = str(start)
     date_filter += " AND " if start and end else ""
-    date_filter += f"JULIANDAY(f.date) < JULIANDAY('{end}')" if end else ""
+    if end:
+        date_filter += "JULIANDAY(f.date) < JULIANDAY(:end)"
+        params["end"] = str(end)
 
     filters = f"{user_filter} {date_filter}"
 
@@ -77,7 +82,7 @@ async def get_statistics(metric: bool = True,
                AS visited_countries
 
         FROM flights f {filters};
-    """)
+    """, params)
 
     statistics_db = res[0]
 
@@ -98,7 +103,7 @@ async def get_statistics(metric: bool = True,
         GROUP BY a.icao
         ORDER BY visits DESC
         LIMIT 5;
-    """)
+    """, params)
 
     most_visited_airports = { }
     for airport in res:
@@ -125,7 +130,7 @@ async def get_statistics(metric: bool = True,
         GROUP BY a.country
         ORDER BY freq DESC
         LIMIT 5;
-    """)
+    """, params)
     most_common_countries = { pair[0]: pair[1] for pair in res }
 
     # get seats frequency
@@ -135,7 +140,7 @@ async def get_statistics(metric: bool = True,
         {filters}
         GROUP BY seat
         ORDER BY freq DESC;
-    """)
+    """, params)
     seat_frequency = { pair[0]: pair[1] for pair in res }
     seat_frequency.pop(None, None) # ignore entries with no seat
 
@@ -146,7 +151,7 @@ async def get_statistics(metric: bool = True,
         {filters}
         GROUP BY ticket_class
         ORDER BY freq DESC;
-    """)
+    """, params)
     ticket_class_frequency = { pair[0]: pair[1] for pair in res }
     ticket_class_frequency.pop(None, None) # ignore entries with no ticket class
 
@@ -159,7 +164,7 @@ async def get_statistics(metric: bool = True,
         GROUP BY a.icao
         ORDER BY freq DESC
         LIMIT 5;
-    """)
+    """, params)
     most_common_airlines = { }
 
     for airline in res:
