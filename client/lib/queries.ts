@@ -7,6 +7,7 @@ import {
 import API, { ENABLE_EXTERNAL_APIS } from '@/api'
 import type { Flight, Airport, Airline, Statistics, User, Coord, Trajectory } from '@/models'
 import { camelize } from './normalize'
+import { shiftDate } from './format'
 
 export { ENABLE_EXTERNAL_APIS }
 
@@ -58,6 +59,30 @@ export function useFlight(id?: number) {
         queryKey: ['flight', id],
         queryFn: () => getJSON<Flight>('/flights', { id }),
         enabled: id !== undefined && id !== null,
+    })
+}
+
+export interface ConnectionParams {
+    username?: string
+    date?: string
+    origin?: string
+    destination?: string
+}
+
+export function useConnectionCandidates({ username, date, origin, destination }: ConnectionParams) {
+    return useQuery<Flight[]>({
+        queryKey: ['flights', 'connections', username, date, origin, destination],
+        queryFn: async () => {
+            const flights = await getJSON<Flight[]>('/flights', {
+                username,
+                origin: destination,
+                start: shiftDate(date!, -1),
+                end: shiftDate(date!, 2),
+                order: 'ASC',
+            })
+            return flights.filter((f) => f.destination.icao !== origin)
+        },
+        enabled: !!(username && date && origin && destination),
     })
 }
 

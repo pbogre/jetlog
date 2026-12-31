@@ -22,6 +22,12 @@ export function formatDate(date?: string | null): string {
     return date
 }
 
+export function shiftDate(date: string, days: number): string {
+    const shifted = new Date(date)
+    shifted.setUTCDate(shifted.getUTCDate() + days)
+    return shifted.toISOString().slice(0, 10)
+}
+
 export function airportCode(
     code?: { iata?: string; icao?: string } | string | null,
 ): string {
