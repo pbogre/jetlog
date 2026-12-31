@@ -23,6 +23,7 @@ import { Combobox, type ComboboxOption } from '@/components/ui/Combobox'
 import { Spinner } from '@/components/ui/Spinner'
 import { Badge } from '@/components/ui/Badge'
 import { DataBlock } from '@/components/ui/DataBlock'
+import { ConnectionSelect } from '@/components/flights/ConnectionSelect'
 const SingleFlightMap = lazy(() =>
     import('@/components/map/WorldMap').then((m) => ({ default: m.SingleFlightMap })),
 )
@@ -81,6 +82,7 @@ export function FlightDetail({ flightId }: FlightDetailProps) {
             tailNumber: flight.tailNumber,
             flightNumber: flight.flightNumber,
             notes: flight.notes,
+            connection: flight.connection,
         })
         setEditing(true)
     }
@@ -259,7 +261,7 @@ export function FlightDetail({ flightId }: FlightDetailProps) {
                     </PanelHeader>
                     <PanelBody className="space-y-3">
                         {editing ? (
-                            <EditFields draft={draft} setDraft={setDraft} />
+                            <EditFields flight={flight} draft={draft} setDraft={setDraft} />
                         ) : (
                             <ReadFields flight={flight} />
                         )}
@@ -346,13 +348,19 @@ function ReadFields({ flight }: { flight: Flight }) {
 }
 
 interface EditFieldsProps {
+    flight: Flight
     draft: Partial<Flight>
     setDraft: (d: Partial<Flight>) => void
 }
 
-function EditFields({ draft, setDraft }: EditFieldsProps) {
-    const set = <K extends keyof Flight>(k: K, v: Flight[K] | undefined) =>
-        setDraft({ ...draft, [k]: v as any })
+function EditFields({ flight, draft, setDraft }: EditFieldsProps) {
+    const set = <K extends keyof Flight>(k: K, v: Flight[K] | undefined) => {
+        const next = { ...draft, [k]: v as any }
+        if (k === 'date' || k === 'origin' || k === 'destination') {
+            next.connection = flight.connection
+        }
+        setDraft(next)
+    }
 
     const onAirportSearch = async (q: string): Promise<ComboboxOption<Airport>[]> => {
         const res = await searchAirports(q)
@@ -535,6 +543,19 @@ function EditFields({ draft, setDraft }: EditFieldsProps) {
                 <Input
                     value={draft.flightNumber ?? ''}
                     onChange={(e) => set('flightNumber', e.target.value)}
+                />
+            </div>
+
+            <div className="col-span-2">
+                <Label>Connection</Label>
+                <ConnectionSelect
+                    username={flight.username}
+                    date={draft.date}
+                    origin={draft.origin?.icao}
+                    destination={draft.destination?.icao}
+                    value={draft.connection}
+                    onChange={(id) => set('connection', id)}
+                    clearable={!flight.connection}
                 />
             </div>
 

@@ -20,6 +20,7 @@ import { Label } from '@/components/ui/Label'
 import { Select } from '@/components/ui/Select'
 import { Combobox, type ComboboxOption } from '@/components/ui/Combobox'
 import { Badge } from '@/components/ui/Badge'
+import { ConnectionSelect } from '@/components/flights/ConnectionSelect'
 
 const SEAT_OPTIONS = ['', 'aisle', 'middle', 'window']
 const AIRCRAFT_SIDES = ['', 'left', 'right', 'center']
@@ -32,6 +33,7 @@ interface TravelerExtras {
     ticketClass: string
     purpose: string
     notes: string
+    connection?: number
 }
 const emptyExtras = (): TravelerExtras => ({
     seat: '',
@@ -85,8 +87,17 @@ export default function NewFlight() {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [me?.username])
 
-    const setShared_ = <K extends keyof SharedFields>(k: K, v: SharedFields[K]) =>
+    const clearConnections = () =>
+        setTravelers((t) =>
+            Object.fromEntries(
+                Object.entries(t).map(([u, extras]) => [u, { ...extras, connection: undefined }]),
+            ),
+        )
+
+    const setShared_ = <K extends keyof SharedFields>(k: K, v: SharedFields[K]) => {
         setShared((s) => ({ ...s, [k]: v }))
+        if (k === 'date' || k === 'origin' || k === 'destination') clearConnections()
+    }
 
     const updateTraveler = (
         username: string,
@@ -144,6 +155,7 @@ export default function NewFlight() {
                 API.get(`/airlines/${route.airline.icao}`),
             ])
             setShared((s) => ({ ...s, origin, destination, airline }))
+            clearConnections()
         } catch {
             setError('Failed to fetch flight info.')
         } finally {
@@ -182,7 +194,7 @@ export default function NewFlight() {
 
             const payload = usernames.map((u) => {
                 const extras = travelers[u]
-                const filteredExtras: Record<string, string> = {}
+                const filteredExtras: Record<string, string | number> = {}
                 for (const [k, v] of Object.entries(extras)) {
                     if (v) filteredExtras[k] = v
                 }
@@ -418,6 +430,8 @@ export default function NewFlight() {
                                     Traveler: <span className="text-ink">{username}</span>
                                 </div>
                                 <TravelerForm
+                                    username={username}
+                                    shared={shared}
                                     extras={extras}
                                     onChange={(p) => updateTraveler(username, p)}
                                 />
@@ -451,9 +465,13 @@ export default function NewFlight() {
 }
 
 function TravelerForm({
+    username,
+    shared,
     extras,
     onChange,
 }: {
+    username: string
+    shared: SharedFields
     extras: TravelerExtras
     onChange: (p: Partial<TravelerExtras>) => void
 }) {
@@ -512,6 +530,17 @@ function TravelerForm({
                         ))}
                     </Select>
                 </div>
+            </div>
+            <div>
+                <Label>Connection</Label>
+                <ConnectionSelect
+                    username={username}
+                    date={shared.date}
+                    origin={shared.origin?.icao}
+                    destination={shared.destination?.icao}
+                    value={extras.connection}
+                    onChange={(connection) => onChange({ connection })}
+                />
             </div>
             <div>
                 <Label>Notes</Label>
